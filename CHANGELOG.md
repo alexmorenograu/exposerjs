@@ -2,11 +2,11 @@
 
 ```
 v1.0.0 (in progress) New core, not backwards compatible
-    ✅: Feat: no globals in the core (exposerjs-orm-prisma auth still reads global.CONFIG until phase 4,
+    ✅: Feat: no globals in the core (@exposerjs/orm-prisma auth still reads global.CONFIG until phase 4,
         so several instances in one process share the last config for signIn/signUp/tokenVerify)
     ✅: Feat: warning when tokenVerify is on and tokenKey is the default
     ✅: Feat: warning when use()/acl.* are called after build()
-    ✅: Feat: HTTP adapter contract, Express moves to exposerjs-adapter-express (core has no express/cors deps)
+    ✅: Feat: HTTP adapter contract, Express moves to @exposerjs/adapter-express (core has no express/cors deps)
     ✅: Feat: custom methods get neutral ctx.req/ctx.res and native ctx.raw; ctx.res.send() or a native send
     ✅: Feat: contract test suite for HTTP adapters (exposerjs/contracts/http)
     🛠️: Fix: nested config keys dropped by shallow merge
@@ -27,7 +27,8 @@ v1.0.0 (in progress) New core, not backwards compatible
         ⚠️: config shallow merge → deep merge; `null` removes a key (a custom `verbs` no longer replaces the defaults)
         ⚠️: exposer config could be changed at runtime → exposer.config is frozen
         ⚠️: Node >= 18 → Node >= 22
-        ⚠️: Express built in → createExposer({ http: express() }) with exposerjs-adapter-express; app → express({ app })
+        ⚠️: exposerjs-orm-prisma → @exposerjs/orm-prisma (official packages under the @exposerjs scope)
+        ⚠️: Express built in → createExposer({ http: express() }) with @exposerjs/adapter-express; app → express({ app })
         ⚠️: Express 4 → Express 5 (custom http.path follows Express 5 path syntax; query strings are not parsed as nested objects)
         ⚠️: ctx.req/ctx.res were Express objects → neutral objects; Express ones in ctx.raw.req/ctx.raw.res
         ⚠️: tokenVerify function (req, res, next, exposer) → ({ req, raw, exposer }) => accessUser

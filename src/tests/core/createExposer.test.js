@@ -45,7 +45,7 @@ describe('core/createExposer', () => {
         assert.equal(exposer.config.aclModel.tableName, 'acls');
     });
 
-    it('sets global.CONFIG only as the TEMP shim for exposerjs-orm-prisma', () => {
+    it('sets global.CONFIG only as the TEMP shim for @exposerjs/orm-prisma', () => {
         const exposer = create();
         assert.equal(global.CONFIG, exposer.config);
     });

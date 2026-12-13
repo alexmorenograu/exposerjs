@@ -19,11 +19,11 @@ export function createContext({ config, orm }) {
 }
 
 export default function createExposer({ config, orm, http } = {}) {
-    if (!orm) throw new Error('ExposerJS: createExposer needs `orm` (e.g. exporter(PrismaClient) from exposerjs-orm-prisma)');
-    if (!http) throw new Error('ExposerJS: createExposer needs `http`, an HTTP adapter (e.g. express() from exposerjs-adapter-express)');
+    if (!orm) throw new Error('ExposerJS: createExposer needs `orm` (e.g. exporter(PrismaClient) from @exposerjs/orm-prisma)');
+    if (!http) throw new Error('ExposerJS: createExposer needs `http`, an HTTP adapter (e.g. express() from @exposerjs/adapter-express)');
 
     const ctx = createContext({ config: deepFreeze(loadConfig(config)), orm });
-    // TEMP: removed in phase 4. exposerjs-orm-prisma user functions (signIn, signUp,
+    // TEMP: removed in phase 4. @exposerjs/orm-prisma user functions (signIn, signUp,
     // tokenVerify) still read it, so with several instances they use the last one's config.
     global.CONFIG = ctx.config;
 

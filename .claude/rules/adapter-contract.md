@@ -1,6 +1,6 @@
 # HTTP adapter contract
 
-The core never touches a framework's `req`/`res`. Adapters (`exposerjs-adapter-*`)
+The core never touches a framework's `req`/`res`. Adapters (`@exposerjs/adapter-*`)
 translate between their framework and neutral objects.
 
 An adapter package exports a default factory `(options) => adapter`:
@@ -36,5 +36,5 @@ An adapter package exports a default factory `(options) => adapter`:
 - Adapters declare their framework as a `peerDependency`, never a dependency.
 - Every adapter runs the contract suite: `runHttpAdapterContractTests(createAdapter, { sendNative })`
   from `exposerjs/contracts/http` (`src/tests/contracts/http.js`).
-- Up to date: `exposerjs-adapter-express`. Fastify, Hono and Elysia still follow the old
+- Up to date: `@exposerjs/adapter-express`. Fastify, Hono and Elysia still follow the old
   contract (`addMiddleware`, `createRoute({ fn })`): out of 1.0 scope.

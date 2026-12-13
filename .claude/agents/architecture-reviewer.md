@@ -20,7 +20,7 @@ files. You report findings; the caller decides what to change.
 3. Globals: no new `global.*` and no new module-level mutable state. Prefer passing context.
 4. Contracts: if the change needs something new from the ORM or the adapter, the
    contract rule file must be updated and every integration in the sibling repos
-   (`../exposerjs-orm-prisma`, `../@exposerjs-adapter-*`) must implement it, or it
+   (`../exposerjs-orm-prisma`, `../exposerjs-adapter-*`) must implement it, or it
    must be explicitly optional. No `if (orm === 'prisma')` style branches.
 5. Public API: compare with `public-api.md` (follow its Versioning section).
    Every breaking change needs a `↗️: Migrate:` entry in `CHANGELOG.md` and the

@@ -1,5 +1,5 @@
 // Contract tests for HTTP adapters (see .claude/rules/adapter-contract.md).
-// Every exposerjs-adapter-* package runs them against a real server:
+// Every @exposerjs/adapter-* package runs them against a real server:
 //
 //   import { runHttpAdapterContractTests } from 'exposerjs/contracts/http';
 //   import express from '../index.js';

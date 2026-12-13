@@ -1,10 +1,10 @@
 ---
 name: new-http-adapter
-description: Create or finish an ExposerJS HTTP adapter (exposerjs-adapter-<framework>) or work on integrating adapters into the core. Use for Express, Fastify, Hono, Elysia or new frameworks.
+description: Create or finish an ExposerJS HTTP adapter (@exposerjs/adapter-<framework>) or work on integrating adapters into the core. Use for Express, Fastify, Hono, Elysia or new frameworks.
 ---
 # HTTP adapter
 
-1. Read `.claude/rules/adapter-contract.md` and `../@exposerjs-adapter-express/index.js`
+1. Read `.claude/rules/adapter-contract.md` and `../exposerjs-adapter-express/index.js`
    (the only complete one; hono/fastify/elysia are stubs).
 2. Implement `getApp, listen, addMiddleware, createRoute, stop`.
 3. In `createRoute`, convert the native request into the core's normalized

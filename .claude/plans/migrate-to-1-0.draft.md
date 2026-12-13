@@ -22,7 +22,7 @@ After:
 
 ```js
 import { createExposer, UserError } from 'exposerjs';
-import { exporter } from 'exposerjs-orm-prisma'; // becomes `prisma(PrismaClient)` in phase 3
+import { exporter } from '@exposerjs/orm-prisma'; // becomes `prisma(PrismaClient)` in phase 3
 import { PrismaClient } from '@prisma/client';
 
 const exposer = createExposer({ orm: exporter(PrismaClient), config: { tokenKey: process.env.EXPOSER_TOKEN_KEY } });
@@ -37,6 +37,18 @@ await exposer.listen();
   and `await exposer.build()` (returns the app). `listen()` always starts the server and
   resolves with the server.
 - `createExposer` needs `orm`. The core no longer creates the Prisma client for you.
+
+### Package names
+
+Official packages moved to the `@exposerjs` npm scope:
+
+| Before | After |
+|---|---|
+| `exposerjs-orm-prisma` | `@exposerjs/orm-prisma` |
+| (Express inside the core) | `@exposerjs/adapter-express` |
+| `exposerjs-init` | `npm create exposerjs` (`create-exposerjs`) |
+
+`exposerjs` keeps its name.
 
 ### autoImport files
 
@@ -85,7 +97,7 @@ export default exposer => {
 
 ### Several instances
 
-The core has no globals, but until phase 4 `exposerjs-orm-prisma` auth (signIn, signUp,
+The core has no globals, but until phase 4 `@exposerjs/orm-prisma` auth (signIn, signUp,
 tokenVerify) reads the config of the last created instance.
 
 ### Node
@@ -97,11 +109,11 @@ Node >= 22.
 ### Express is a separate package
 
 ```bash
-npm i exposerjs-adapter-express express
+npm i @exposerjs/adapter-express express
 ```
 
 ```js
-import express from 'exposerjs-adapter-express';
+import express from '@exposerjs/adapter-express';
 
 const exposer = createExposer({ http: express(), orm, config });
 ```

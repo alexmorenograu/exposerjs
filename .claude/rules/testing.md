@@ -50,4 +50,4 @@ ORM integration or HTTP adapter can be checked automatically against the core.
 
 ## Integration tests
 - The core has no database tests: it does not know any ORM. DB-backed tests live in each
-  ORM package (e.g. `exposerjs-orm-prisma`), real-framework tests in each adapter package.
+  ORM package (e.g. `@exposerjs/orm-prisma`), real-framework tests in each adapter package.

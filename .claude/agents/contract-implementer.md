@@ -1,6 +1,6 @@
 ---
 name: contract-implementer
-description: Implements a change to the ORM contract or the HTTP adapter contract across every ExposerJS integration repo (exposerjs-orm-prisma, @exposerjs-adapter-express/fastify/hono/elysia). Use when the core needs something new from an ORM or adapter, or to finish an adapter.
+description: Implements a change to the ORM contract or the HTTP adapter contract across every ExposerJS integration repo (@exposerjs/orm-prisma, @exposerjs/adapter-express, -fastify, -hono, -elysia). Use when the core needs something new from an ORM or adapter, or to finish an adapter.
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: opus
 skills:
@@ -11,8 +11,8 @@ You keep the ExposerJS integrations in line with their contracts.
 
 Repos (siblings of `~/Projects/exposer`):
 - ORM: `../exposerjs-orm-prisma`
-- HTTP: `../@exposerjs-adapter-express` (reference, complete),
-  `../@exposerjs-adapter-fastify`, `../@exposerjs-adapter-hono`, `../@exposerjs-adapter-elysia`
+- HTTP: `../exposerjs-adapter-express` (reference, complete),
+  `../exposerjs-adapter-fastify`, `../exposerjs-adapter-hono`, `../exposerjs-adapter-elysia`
 
 ## Read first
 - `.claude/rules/architecture.md`, `orm-contract.md`, `adapter-contract.md`, `testing.md`
