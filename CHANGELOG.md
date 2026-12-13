@@ -19,7 +19,7 @@ v1.0.0 (in progress) New core, not backwards compatible
     🛠️: Fix: custom tokenVerify function no longer calls next() twice (new signature)
     ↗️: Migrate: from 0.2.X to 1.0.0
         ⚠️: exposer.run({ config, PrismaClient }) → createExposer({ config, orm: exporter(PrismaClient) }) + await exposer.listen()
-        ⚠️: exposer.run({ app, ... }) (mount only) → createExposer({ app, ... }) + await exposer.build(); listen() always starts the server
+        ⚠️: exposer.run({ app, ... }) (mount only) → createExposer({ http: express({ app }), ... }) + await exposer.build(); listen() always starts the server
         ⚠️: import { exposer, acl } → import { createExposer, UserError }; exposer.UserError → UserError
         ⚠️: acl.addModel/addAcls → exposer.acl.addModel/addAcls (per instance)
         ⚠️: autoImport files importing exposer → export default definition or export default exposer => {}
@@ -32,6 +32,8 @@ v1.0.0 (in progress) New core, not backwards compatible
         ⚠️: Express 4 → Express 5 (custom http.path follows Express 5 path syntax; query strings are not parsed as nested objects)
         ⚠️: ctx.req/ctx.res were Express objects → neutral objects; Express ones in ctx.raw.req/ctx.raw.res
         ⚠️: tokenVerify function (req, res, next, exposer) → ({ req, raw, exposer }) => accessUser
+        ⚠️: tokenVerify function is no longer called for user.signIn / user.signUp
+        ⚠️: req.data (set by your own middleware) is no longer merged into the params → use a custom method with ctx.raw.req
         ⚠️: token check runs per ExposerJS route, not as global middleware (unknown paths → 404, not 401)
         ⚠️: deep imports of exposerjs files → only `exposerjs` and `exposerjs/contracts/http` (package exports)
 

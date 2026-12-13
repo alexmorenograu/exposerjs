@@ -34,6 +34,13 @@ describe('util/parametizer', () => {
             const params = parametizer(createReq({ body: { extra: true } }), schema, false);
             assert.equal(params.extra, true);
         });
+
+        it('ignores req.data (0.2 merged it; breaking change in 1.0)', () => {
+            const req = { ...createReq({ body: { name: 'body' } }), data: { name: 'data', extra: 1 } };
+            const params = parametizer(req, schema, false);
+            assert.equal(params.name, 'body');
+            assert.equal('extra' in params, false);
+        });
     });
 
     describe('models (isModel = true)', () => {

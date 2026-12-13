@@ -33,8 +33,8 @@ await exposer.listen();
 
 - Exports: only `createExposer` and `UserError`. `exposer.UserError` → `import { UserError }`.
 - `acl` is no longer exported: use `exposer.acl.addModel()` / `exposer.acl.addAcls()`.
-- `run({ app })` mounted routes on your app without listening. Now: `createExposer({ app, ... })`
-  and `await exposer.build()` (returns the app). `listen()` always starts the server and
+- `run({ app })` mounted routes on your app without listening. Now:
+  `createExposer({ http: express({ app }), ... })` (see phase 2) and `await exposer.build()` (returns the app). `listen()` always starts the server and
   resolves with the server.
 - `createExposer` needs `orm`. The core no longer creates the Prisma client for you.
 
@@ -122,7 +122,16 @@ const exposer = createExposer({ http: express(), orm, config });
 - `express()` creates an app with `cors()` (`express({ cors: false })` to skip it,
   `express({ cors: options })` to configure it).
 - Your own app: `express({ app })`. ExposerJS mounts a router on it (it parses JSON and
-  urlencoded bodies for its routes) and does not add `cors`.
+  urlencoded bodies only for its routes) and does not add `cors`.
+- Order matters: ExposerJS answers 404 for every path that reaches its router and matches
+  no ExposerJS route. Add your own routes and middleware to `app` **before** `express({ app })`;
+  routes added after it are never reached.
+
+```js
+const app = expressLib();
+app.get('/health', (req, res) => res.send('ok')); // before
+const exposer = createExposer({ http: express({ app }), orm, config });
+```
 - `await exposer.build()` resolves with the native Express app.
 - The adapter needs **Express 5** (`express@^5`). If you pass your own app or use
   `ctx.raw`, read the [Express 5 migration guide](https://expressjs.com/en/guide/migrating-5.html). For ExposerJS:
@@ -178,6 +187,12 @@ tokenVerify: async ({ req, raw, exposer }) => {
 - The token check runs inside ExposerJS routes, not as a global middleware.
   Unknown paths answer 404 (before, 401 without a valid token).
 - Public signIn/signUp work with any `prefix` (before only `/api`).
+
+### `req.data` is no longer read
+
+In 0.2 a middleware could set `req.data` and the values were merged into the params of
+every route. The core no longer reads it (routes get only query `params`, body and path
+params). Move that logic into a custom method and read `ctx.raw.req` there.
 
 ### Imports
 
