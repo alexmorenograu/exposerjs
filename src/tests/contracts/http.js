@@ -74,6 +74,16 @@ export function runHttpAdapterContractTests(createAdapter, { sendNative } = {}) 
             assert.deepEqual(body, { name: 'a', n: 1 });
         });
 
+        it('gives an empty object as body when the request has none', async () => {
+            let body;
+            await start([{ verb: 'get', path: '/no-body', handler: async req => {
+                body = req.body;
+                return { status: 200 };
+            } }]);
+            await fetch(url('/no-body'));
+            assert.deepEqual(body, {});
+        });
+
         it('creates routes for every verb', async () => {
             await start(VERBS.map(verb => ({ verb, path: '/verbs', handler: async req => ({ status: 200, body: { method: req.method } }) })));
             for (const verb of VERBS) {

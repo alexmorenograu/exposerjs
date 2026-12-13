@@ -22,7 +22,7 @@ An adapter package exports a default factory `(options) => adapter`:
 
 - `req` (neutral request, built by the adapter):
   `{ method, url, params, query, body, headers }`. `url` includes the query string,
-  `params` are strings, `body` is parsed JSON/urlencoded, `headers` have lowercase names.
+  `params` are strings, `body` is parsed JSON/urlencoded (`{}` when there is none), `headers` have lowercase names.
 - `raw = { req, res }`: the native objects, passed through for custom methods (`ctx.raw`).
 - `reply = { status, headers?, body? }`. The adapter sends it:
   `undefined` body → empty, string/Buffer → as is, anything else → JSON.

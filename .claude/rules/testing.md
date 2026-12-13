@@ -48,8 +48,6 @@ ORM integration or HTTP adapter can be checked automatically against the core.
 - HTTP: `runHttpAdapterContractTests` (`exposerjs/contracts/http`), real server + `fetch`.
 - ORM: planned (`runOrmContractTests`, phase 3).
 
-## Integration tests (planned)
-- DB-backed tests use `src/tests/docker-compose.yml` (MariaDB on 3305) with
-  `db/structure.sql` and `db/fixtures.sql`. Keep them out of `npm test`
-  (separate script) so unit tests stay fast and offline.
-- `src/tests/server.js` is an old experiment, not used by any test.
+## Integration tests
+- The core has no database tests: it does not know any ORM. DB-backed tests live in each
+  ORM package (e.g. `exposerjs-orm-prisma`), real-framework tests in each adapter package.

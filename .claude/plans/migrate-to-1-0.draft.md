@@ -112,6 +112,12 @@ const exposer = createExposer({ http: express(), orm, config });
 - Your own app: `express({ app })`. ExposerJS mounts a router on it (it parses JSON and
   urlencoded bodies for its routes) and does not add `cors`.
 - `await exposer.build()` resolves with the native Express app.
+- The adapter needs **Express 5** (`express@^5`). If you pass your own app or use
+  `ctx.raw`, read the [Express 5 migration guide](https://expressjs.com/en/guide/migrating-5.html). For ExposerJS:
+  - custom `http.path` uses the Express 5 syntax: optional params `/:id?` → `{/:id}`,
+    wildcards need a name (`/*path`);
+  - query strings are not parsed as nested objects (`?a[b]=1` → `{ 'a[b]': '1' }`).
+    `?params=<JSON>` and `?token=` work as before.
 
 ### `ctx.req` and `ctx.res` in custom methods
 
