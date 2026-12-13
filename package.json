@@ -28,7 +28,9 @@
         "prisma": "^5.16.2"
     },
     "scripts": {
-        "test": "node ./src/tests/index.js",
+        "test": "node --test",
+        "test:watch": "node --test --watch",
+        "test:coverage": "node --test --experimental-test-coverage",
         "db": "docker run -d --name exposerDb -e MYSQL_ROOT_PASSWORD=root -p 3305:3306 -d mariadb"
     }
 }
