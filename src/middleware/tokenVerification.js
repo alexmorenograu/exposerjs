@@ -1,33 +1,23 @@
-import jwt from 'jsonwebtoken';
-import { use, list, exposer } from '../core/methods.js';
 import UNAUTHORIZED from '../errors/unauthorized.js';
 
-export default async (req, res, next) => {
-    if (!global.CONFIG.tokenVerify) return next();
-    if (typeof global.CONFIG.tokenVerify == 'function') {
-        global.CONFIG.tokenVerify(req, res, next, exposer)
-        return next();
-    }
-    if (['/api/users/signIn', '/api/users/signUp'].includes(req.originalUrl.split('?')[0])) return next()
-    const token = req?.query?.token ?? req.header('Authorization')
+// Routes that never need a token.
+const PUBLIC_METHODS = { user: ['signIn', 'signUp'] };
+
+// Resolves with the user of the request (`accessUser`) or throws UNAUTHORIZED.
+// config.tokenVerify: false (no token), true (`user.tokenVerify` of the ORM) or
+// a function `({ req, raw, exposer }) => accessUser` (throw to answer 401).
+export default async (ctx, { model, method, req, raw }) => {
+    const { tokenVerify } = ctx.config;
+    if (!tokenVerify || PUBLIC_METHODS[model]?.includes(method)) return undefined;
 
     try {
-        req.accessUser = await exposer.user.tokenVerify({ exposer }, token)
+        if (typeof tokenVerify == 'function')
+            return await tokenVerify({ req, raw, exposer: ctx.models });
+
+        const token = req.query?.token ?? req.headers?.authorization;
+        return await ctx.models.user.tokenVerify({ exposer: ctx.models }, token);
+    } catch (e) {
+        console.log(e, UNAUTHORIZED);
+        throw UNAUTHORIZED;
     }
-    catch (e) {
-        console.log(e, UNAUTHORIZED)
-        return res.status(UNAUTHORIZED.statusCode).send(UNAUTHORIZED);
-    }
-
-    next();
-}
-
-use({
-    model: 'user',
-    tokenData: (ctx, token) => {
-        return jwt.verify(token, global.CONFIG.tokenKey, { algorithm: 'HS256' })
-    }
-});
-
-
-
+};

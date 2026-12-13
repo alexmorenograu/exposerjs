@@ -1,6 +1,6 @@
 ---
 name: new-orm-integration
-description: Create or extend an ExposerJS ORM integration package (exposerjs-orm-<name>), e.g. Sequelize or TypeORM. Use when adding ORM support or changing what the core needs from the ORM.
+description: Create or extend an ExposerJS ORM integration package (@exposerjs/orm-<name>), e.g. Sequelize or TypeORM. Use when adding ORM support or changing what the core needs from the ORM.
 ---
 # New ORM integration
 

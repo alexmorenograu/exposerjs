@@ -1,23 +1,30 @@
-import { getAcls } from '../acl/dbImport.js';
-import { aclCheck } from '../acl/aclVerification.js';
+import buildDbAcl from '../acl/dbImport.js';
 import parametizer from '../util/parametizer.js';
+import verifyToken from '../middleware/tokenVerification.js';
 
-import INTERNAL_ERROR from "../errors/internalError.js";
+import INTERNAL_ERROR from '../errors/internalError.js';
 
-export default async (req, res, model, method, schema, fn, exposer) => {
+// Shared route handler given to the HTTP adapter (see .claude/rules/adapter-contract.md).
+// Token, ACL, params, then `fn(params, { accessUser, req, raw })`.
+// Resolves with the reply `{ status, headers, body }`, or undefined when the
+// response was sent through the native objects (`raw`).
+export default (ctx, { model, method, schema, isModel, fn }) => async (request, raw) => {
     try {
-        const accessUser = req?.accessUser;
-        if (global.CONFIG.aclType == 'db') await getAcls({ exposer });
+        const req = Object.freeze({ ...request });
+        const accessUser = await verifyToken(ctx, { model, method, req, raw });
+        const { aclType, aclVerify } = ctx.config;
+        const acl = aclType == 'db' && aclVerify ? await buildDbAcl(ctx) : ctx.acl;
 
-        aclCheck(model, method, accessUser?.role);
-        const params = parametizer(req, schema, !exposer);
-        const response = await fn(params, accessUser)
-
-        return res.send(response)
+        acl.check(model, method, accessUser?.role);
+        const params = parametizer(req, schema, isModel);
+        return await fn(params, { accessUser, req, raw });
     } catch (e) {
-        console.log(e)
-        if (e.statusCode)
-            return res.status(e.statusCode).send(e);
-        return res.status(500).send(INTERNAL_ERROR);
+        console.log(e);
+        return errorReply(e);
     }
+};
+
+export function errorReply(e) {
+    if (e?.statusCode) return { status: e.statusCode, body: e };
+    return { status: 500, body: INTERNAL_ERROR };
 }

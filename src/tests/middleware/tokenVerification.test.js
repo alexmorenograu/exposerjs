@@ -1,72 +1,80 @@
-import { describe, it, before, beforeEach, mock } from 'node:test';
+import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
-import tokenVerification from '../../middleware/tokenVerification.js';
-import { customRoutes, use } from '../../core/methods.js';
-import { createFakeApp, createFakeOrm, createRes, loadConfig, silenceConsole } from '../helpers/fakes.js';
+import verifyToken from '../../middleware/tokenVerification.js';
+import { createFakeOrm, createTestContext, silenceConsole } from '../helpers/fakes.js';
 
-const createReq = (url, { token, query = {} } = {}) => ({
-    originalUrl: url,
-    query: { ...query, token },
-    header: () => undefined,
-});
+const createReq = ({ token, headers = {} } = {}) => ({ query: token ? { token } : {}, headers });
 
-describe('middleware/tokenVerification', () => {
-    let tokenVerify;
-    before(async () => {
-        silenceConsole();
-        loadConfig();
-        global.ORM = createFakeOrm({ models: { user: {} } });
-        tokenVerify = mock.fn(async (ctx, token) => {
+// verifyToken of a fresh instance with a fake user.tokenVerify method.
+function createVerify(config) {
+    const ctx = createTestContext({ config: { tokenVerify: true, ...config }, orm: createFakeOrm({ models: { user: {} } }) });
+    ctx.registry.use({
+        model: 'user',
+        tokenVerify: async (innerCtx, token) => {
             if (token != 'good') throw new Error('bad token');
             return { id: 1, role: 'admin' };
-        });
-        use({ model: 'user', tokenVerify: (...args) => tokenVerify(...args) });
-        await customRoutes(createFakeApp()); // builds the `exposer` proxy
+        },
     });
-    beforeEach(() => loadConfig());
+    return ({ model = 'post', method = 'findMany', req = createReq(), raw } = {}) =>
+        verifyToken(ctx, { model, method, req, raw });
+}
 
-    it('skips everything when tokenVerify is false', async () => {
-        loadConfig({ tokenVerify: false });
-        const next = mock.fn();
-        await tokenVerification(createReq('/api/users'), createRes(), next);
-        assert.equal(next.mock.callCount(), 1);
+describe('middleware/tokenVerification', () => {
+    before(silenceConsole);
+
+    it('gives no user when tokenVerify is false', async () => {
+        assert.equal(await createVerify({ tokenVerify: false })(), undefined);
     });
 
     it('lets signIn and signUp pass without token', async () => {
-        for (const url of ['/api/users/signIn', '/api/users/signUp?x=1']) {
-            const next = mock.fn();
-            await tokenVerification(createReq(url), createRes(), next);
-            assert.equal(next.mock.callCount(), 1, url);
-        }
+        const verify = createVerify();
+        for (const method of ['signIn', 'signUp'])
+            assert.equal(await verify({ model: 'user', method }), undefined, method);
     });
 
-    it('public routes follow config.prefix', { todo: 'BUG: "/api/users/signIn" is hardcoded' }, async () => {
-        loadConfig({ prefix: '/v2' });
-        const next = mock.fn();
-        await tokenVerification(createReq('/v2/users/signIn'), createRes(), next);
-        assert.equal(next.mock.callCount(), 1);
+    it('public routes follow config.prefix', async () => {
+        // Public routes are found by model and method, not by URL: any prefix works.
+        const verify = createVerify({ prefix: '/v2' });
+        assert.equal(await verify({ model: 'user', method: 'signIn', req: { url: '/v2/users/signIn', query: {}, headers: {} } }), undefined);
     });
 
-    it('answers 401 with an invalid token', async () => {
-        const next = mock.fn();
-        const res = createRes();
-        await tokenVerification(createReq('/api/users', { token: 'bad' }), res, next);
-        assert.equal(res.statusCode, 401);
-        assert.equal(next.mock.callCount(), 0);
+    it('throws 401 with an invalid or missing token', async () => {
+        const verify = createVerify();
+        await assert.rejects(verify({ req: createReq({ token: 'bad' }) }), { statusCode: 401, name: 'UNAUTHORIZED' });
+        await assert.rejects(verify(), { statusCode: 401 });
     });
 
-    it('sets req.accessUser with a valid token', async () => {
-        const next = mock.fn();
-        const req = createReq('/api/users', { token: 'good' });
-        await tokenVerification(req, createRes(), next);
-        assert.deepEqual(req.accessUser, { id: 1, role: 'admin' });
-        assert.equal(next.mock.callCount(), 1);
+    it('returns the user with a valid token in ?token=', async () => {
+        assert.deepEqual(await createVerify()({ req: createReq({ token: 'good' }) }), { id: 1, role: 'admin' });
     });
 
-    it('custom tokenVerify function calls next only once', { todo: 'BUG: next() is called by the custom function and again by the core' }, async () => {
-        loadConfig({ tokenVerify: (req, res, next) => next() });
-        const next = mock.fn();
-        await tokenVerification(createReq('/api/users'), createRes(), next);
-        assert.equal(next.mock.callCount(), 1);
+    it('reads the token from the Authorization header', async () => {
+        const req = createReq({ headers: { authorization: 'good' } });
+        assert.deepEqual(await createVerify()({ req }), { id: 1, role: 'admin' });
+    });
+
+    it('custom tokenVerify function receives { req, raw, exposer } and returns the user', async () => {
+        let received;
+        const verify = createVerify({
+            tokenVerify: async innerCtx => {
+                received = innerCtx;
+                return { role: 'custom' };
+            },
+        });
+        const req = createReq();
+        const raw = { req: {}, res: {} };
+        assert.deepEqual(await verify({ req, raw }), { role: 'custom' });
+        assert.equal(received.req, req);
+        assert.equal(received.raw, raw);
+        assert.ok(received.exposer);
+    });
+
+    it('custom tokenVerify function that throws gives 401', async () => {
+        const verify = createVerify({
+            tokenVerify: () => {
+                throw new Error('no');
+            },
+        });
+        await assert.rejects(verify(), { statusCode: 401 });
     });
 });

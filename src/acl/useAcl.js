@@ -1,17 +1,16 @@
-import { getAclList } from './aclVerification.js';
-import { getAcls } from './dbImport.js';
-import { use, exposer } from '../core/methods.js';
-let cachedAcls
-//Get acls from db when it starts
-export default async () => {
-    cachedAcls = getAclList();
-    if (['fast', 'db'].includes(global.CONFIG.aclType)) return
-    await getAcls({ exposer }, global.CONFIG)
-    if (global.CONFIG.aclType != 'cache') return
+import buildDbAcl from './dbImport.js';
 
-    const methods = { getAcls };
-    for (const method in methods)
-        use({ model: 'acl', [method]: method })
-}
+// Runs at build time, after every method and route is registered.
+// aclType: 'fast' (code only), 'db' (DB on every request, see handler),
+// 'fast&db' (DB once at start), 'cache' (DB at start + `acl.getAcls` to reload).
+export default async ctx => {
+    ctx.codeAcls = ctx.acl.snapshot();
+    const { aclType } = ctx.config;
+    if (['fast', 'db'].includes(aclType)) return;
 
-export { cachedAcls }
+    const reload = async () => ctx.acl.restore((await buildDbAcl(ctx)).snapshot());
+    await reload();
+    if (aclType != 'cache') return;
+
+    ctx.registry.use({ model: 'acl', getAcls: reload });
+};

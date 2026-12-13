@@ -5,7 +5,7 @@ paths:
 # Code style
 
 Follows `.eslintrc.yml` (google base). Key points:
-- ES modules (`import`/`export`), Node >= 18. No TypeScript, no build step.
+- ES modules (`import`/`export`), Node >= 22. No TypeScript, no build step.
 - 4-space indent, `object-curly-spacing: always`, no space before function parens.
 - Single-param arrows without parens: `x => x * 2`.
 - `curly: multi-or-nest`: omit braces for single-line bodies.
