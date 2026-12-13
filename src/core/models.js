@@ -2,7 +2,7 @@ import pluralize from 'pluralize';
 import handler from './handler.js';
 
 // One route per model and per method in config.verbs.
-export default async (app, ctx) => {
+export default async (http, ctx) => {
     const { verbs, prefix } = ctx.config;
     const { orm } = ctx;
 
@@ -18,14 +18,16 @@ export default async (app, ctx) => {
                     path = path.replace(':id', `:${pkNames.join('/:')}`);
                 }
 
-                await app[verb](path, async (req, res) => {
-                    return await handler(ctx, req, res, {
+                await http.createRoute({
+                    verb,
+                    path,
+                    handler: handler(ctx, {
                         model,
                         method,
                         schema,
                         isModel: true,
-                        fn: async params => await orm.models[model][method](params),
-                    });
+                        fn: async params => ({ status: 200, body: await orm.models[model][method](params) }),
+                    }),
                 });
             }
         }

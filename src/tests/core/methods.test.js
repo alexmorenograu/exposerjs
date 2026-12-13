@@ -2,7 +2,7 @@ import { describe, it, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { customRoutes } from '../../core/methods.js';
 import UserError from '../../errors/userError.js';
-import { createFakeApp, createReq, createRes, createTestContext, silenceConsole } from '../helpers/fakes.js';
+import { createFakeHttp, createReq, createRes, createTestContext, silenceConsole } from '../helpers/fakes.js';
 
 let counter = 0;
 const uniqueModel = () => `model${++counter}`;
@@ -32,7 +32,7 @@ describe('core/methods', () => {
     before(silenceConsole);
     beforeEach(() => {
         ctx = createTestContext();
-        app = createFakeApp();
+        app = createFakeHttp();
     });
 
     describe('use()', () => {
@@ -101,7 +101,7 @@ describe('core/methods', () => {
             assert.deepEqual(res.body, { id: 1, name: 'bob' });
         });
 
-        it('passes ctx with accessUser, exposer, req and res', async () => {
+        it('passes ctx with accessUser, exposer, neutral req/res and raw', async () => {
             let received;
             const def = define({
                 myMethod: async ctx => {
@@ -111,14 +111,104 @@ describe('core/methods', () => {
             });
             use(def);
             await customRoutes(app, ctx);
-            const req = createReq({ body: { id: 1 }, accessUser: { id: 3, role: 'admin' } });
+            const req = createReq({ url: '/x?a=1', body: { id: 1 }, headers: { 'x-a': '1' }, accessUser: { id: 3, role: 'admin' } });
             const res = createRes();
             await app.find('get', `/api/${def.model}s/myMethod`).fn(req, res);
 
             assert.equal(received.accessUser.id, 3);
-            assert.equal(received.req, req);
-            assert.equal(received.res, res);
+            assert.deepEqual(received.req, { method: 'GET', url: '/x?a=1', params: {}, query: {}, body: { id: 1 }, headers: { 'x-a': '1' } });
+            assert.ok(Object.isFrozen(received.req));
+            assert.deepEqual(Object.keys(received.res).sort(), ['header', 'send', 'sent', 'status']);
+            assert.equal(received.raw.req, req);
+            assert.equal(received.raw.res, res);
             assert.ok(received.exposer);
+        });
+
+        describe('sending the response', () => {
+            const call = async (myMethod, overrides) => {
+                const def = define({ myMethod, ...overrides });
+                use(def);
+                await customRoutes(app, ctx);
+                const res = createRes();
+                await app.find('get', `/api/${def.model}s/myMethod`).fn(createReq({ body: { id: 1 } }), res);
+                return res;
+            };
+
+            it('1. return value: the core sends it with ctx.res status and headers', async () => {
+                const res = await call(async ctx => {
+                    ctx.res.status(201).header('X-Id', '7');
+                    return { ok: true };
+                });
+                assert.equal(res.statusCode, 201);
+                assert.deepEqual(res.headers, { 'x-id': '7' });
+                assert.deepEqual(res.body, { ok: true });
+            });
+
+            it('2. ctx.res.send(): the core sends that body, not the return value', async () => {
+                const res = await call(async (ctx, id) => {
+                    ctx.res.status(202).header('X-Id', String(id)).send({ sent: true });
+                    assert.equal(ctx.res.sent, true);
+                    return { ignored: true };
+                });
+                assert.equal(res.statusCode, 202);
+                assert.deepEqual(res.headers, { 'x-id': '1' });
+                assert.deepEqual(res.body, { sent: true });
+            });
+
+            it('2. ctx.res.send() body is validated against returns', async () => {
+                const res = await call(async ctx => {
+                    ctx.res.send('not an object');
+                }, { returns: { type: 'object' } });
+                assert.equal(res.statusCode, 500);
+                assert.equal(res.body.name, 'INTERNAL_ERROR');
+            });
+
+            it('2. ctx.res.send() twice answers 500', async () => {
+                const res = await call(async ctx => {
+                    ctx.res.send({ a: 1 });
+                    ctx.res.send({ b: 2 });
+                });
+                assert.equal(res.statusCode, 500);
+            });
+
+            it('3. native send through ctx.raw.res: the core sends nothing', async () => {
+                const res = await call(async ctx => {
+                    ctx.raw.res.status(299).send('native');
+                }, { returns: { type: 'object' } });
+                assert.equal(res.statusCode, 299);
+                assert.equal(res.body, 'native');
+            });
+
+            it('3. native send that ends later (e.g. a file): the core does not send', async () => {
+                let resolveLater;
+                const later = new Promise(resolve => {
+                    resolveLater = resolve;
+                });
+                const res = await call(async ctx => {
+                    const native = ctx.raw.res;
+                    setImmediate(() => {
+                        native.send('file');
+                        resolveLater();
+                    });
+                });
+                assert.equal(res.headersSent, false);
+                await later;
+                assert.equal(res.body, 'file');
+            });
+
+            it('reading only ctx.raw.req still sends the return value', async () => {
+                const res = await call(async ctx => ({ url: ctx.raw.req.url }));
+                assert.deepEqual(res.body, { url: '/' });
+            });
+
+            it('an error after ctx.res.send() answers with the error', async () => {
+                const res = await call(async ctx => {
+                    ctx.res.send({ ok: true });
+                    throw new UserError('Too late');
+                });
+                assert.equal(res.statusCode, 400);
+                assert.equal(res.body.notifyMessage, 'Too late');
+            });
         });
 
         it('ctx.exposer gives access to ORM models and custom methods', async () => {

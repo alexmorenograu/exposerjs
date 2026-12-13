@@ -6,22 +6,34 @@ import { createContext } from '../../core/createExposer.js';
 
 export const VERBS = ['get', 'post', 'put', 'patch', 'delete'];
 
-// Fake HTTP app: records every route so tests can find and call its handler.
-export function createFakeApp() {
+// Fake HTTP adapter following the adapter contract (see .claude/rules/adapter-contract.md).
+// Records every route. `find(verb, path).fn(req, res)` calls the core handler like a real
+// adapter: fake native req/res in (createReq/createRes), reply written to `res`.
+export function createFakeHttp() {
     const routes = [];
-    const middlewares = [];
-    const app = { routes, middlewares };
-    for (const verb of VERBS)
-        app[verb] = mock.fn((path, fn) => routes.push({ verb, path, fn }));
-    app.use = mock.fn(fn => middlewares.push(fn));
-    app.listen = mock.fn((port, cb) => {
-        const server = { port };
-        setImmediate(cb);
-        return server;
-    });
+    const app = { name: 'fake native app' };
+    const http = {
+        routes,
+        notFound: undefined,
+        getApp: () => app,
+        createRoute: mock.fn(({ verb, path, handler }) =>
+            routes.push({ verb, path, handler, fn: (req, res) => runHandler(handler, req, res) })),
+        setNotFound: mock.fn(handler => {
+            http.notFound = { handler, fn: (req, res) => runHandler(handler, req, res) };
+        }),
+        listen: mock.fn(async port => ({ port })),
+        close: mock.fn(async () => {}),
+        find: (verb, path) => routes.find(r => r.verb == verb && r.path == path),
+    };
+    return http;
+}
 
-    app.find = (verb, path) => routes.find(r => r.verb == verb && r.path == path);
-    return app;
+// What an adapter does on each request.
+async function runHandler(handler, req, res) {
+    const { method, url, params, query, body, headers } = req;
+    const reply = await handler({ method, url, params, query, body, headers }, { req, res });
+    if (!reply || res.headersSent) return;
+    res.status(reply.status).set(reply.headers ?? {}).send(reply.body);
 }
 
 // Fake ORM following the ORM contract (see .claude/rules/orm-contract.md).
@@ -51,32 +63,44 @@ export function createFakeOrm({ runtimeModels, models } = {}) {
     };
 }
 
-// Fake request with the Express-like shape the core reads today.
-export function createReq({ params = {}, query = {}, body = {}, accessUser } = {}) {
-    return { params, query, body, accessUser };
+// Fake native request. Its fields are the neutral request; `accessUser` is read by the
+// default test tokenVerify (see createTestContext).
+export function createReq({ method = 'GET', url = '/', params = {}, query = {}, body = {}, headers = {}, accessUser } = {}) {
+    return { method, url, params, query, body, headers, accessUser };
 }
 
-// Fake response: stores status and body.
+// Fake native response: stores status, headers and body. `headersSent` after send().
 export function createRes() {
     return {
         statusCode: 200,
+        headers: {},
         body: undefined,
+        headersSent: false,
         status(code) {
             this.statusCode = code;
             return this;
         },
+        set(headers) {
+            Object.assign(this.headers, headers);
+            return this;
+        },
         send(body) {
+            if (this.headersSent) throw new Error('fake res: already sent');
+            this.headersSent = true;
             this.body = body;
             return this;
         },
     };
 }
 
+// Default tokenVerify of the tests: the user is `accessUser` of the fake native request.
+export const testTokenVerify = ({ raw }) => raw?.req?.accessUser;
+
 // Fresh instance context (config, orm, acl, registry, models) with no shared state.
 // Reads only the core config.yml: the cwd has no exposerjs/config.yml.
 export function createTestContext({ config, orm } = {}) {
     return createContext({
-        config: loadConfig({ tokenKey: 'test-key', ...config }, { cwd: import.meta.dirname ?? '.' }),
+        config: loadConfig({ tokenKey: 'test-key', tokenVerify: testTokenVerify, ...config }, { cwd: import.meta.dirname ?? '.' }),
         orm: orm ?? createFakeOrm(),
     });
 }

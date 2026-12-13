@@ -2,7 +2,7 @@ import { describe, it, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import modelsRoutes from '../../core/models.js';
 import useAcl from '../../acl/useAcl.js';
-import { createAclRow, createFakeApp, createReq, createRes, createTestContext, silenceConsole } from '../helpers/fakes.js';
+import { createAclRow, createFakeHttp, createReq, createRes, createTestContext, silenceConsole } from '../helpers/fakes.js';
 
 // aclType 'db': ACLs are read from the DB on every request (through the handler).
 describe('acl/dbImport (aclType: db)', () => {
@@ -20,7 +20,7 @@ describe('acl/dbImport (aclType: db)', () => {
         rows = [];
         ctx = createTestContext({ config: { aclType: 'db' } });
         ctx.orm.getAcls.mock.mockImplementation(async () => rows);
-        app = createFakeApp();
+        app = createFakeHttp();
         await modelsRoutes(app, ctx);
         await useAcl(ctx);
     });
@@ -63,7 +63,7 @@ describe('acl/dbImport (aclType: db)', () => {
 
     it('does not read the DB when aclVerify is false', async () => {
         ctx = createTestContext({ config: { aclType: 'db', aclVerify: false } });
-        app = createFakeApp();
+        app = createFakeHttp();
         await modelsRoutes(app, ctx);
         await useAcl(ctx);
         assert.equal((await request()).statusCode, 200);

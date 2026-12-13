@@ -9,7 +9,6 @@ import useAcl from '../acl/useAcl.js';
 import useUser from '../user/useUser.js';
 import autoImport from '../util/autoImport.js';
 import notFound from '../middleware/notFound.js';
-import tokenVerification from '../middleware/tokenVerification.js';
 
 // Internal state of one instance. Every module receives it instead of reading globals.
 export function createContext({ config, orm }) {
@@ -19,8 +18,9 @@ export function createContext({ config, orm }) {
     return { config, orm, acl, registry, models, codeAcls: undefined };
 }
 
-export default function createExposer({ config, orm, app } = {}) {
+export default function createExposer({ config, orm, http } = {}) {
     if (!orm) throw new Error('ExposerJS: createExposer needs `orm` (e.g. exporter(PrismaClient) from exposerjs-orm-prisma)');
+    if (!http) throw new Error('ExposerJS: createExposer needs `http`, an HTTP adapter (e.g. express() from exposerjs-adapter-express)');
 
     const ctx = createContext({ config: deepFreeze(loadConfig(config)), orm });
     // TEMP: removed in phase 4. exposerjs-orm-prisma user functions (signIn, signUp,
@@ -51,7 +51,7 @@ export default function createExposer({ config, orm, app } = {}) {
                 ctx.acl.addModel(model, acls);
             },
         },
-        // Mounts every route on the app and resolves with it. Calling it again returns the same result.
+        // Mounts every route on the adapter and resolves with its native app. Calling it again returns the same result.
         // If it fails the app may be half mounted: create a new instance instead of retrying.
         build: () => building ??= build(),
         // Builds and starts the HTTP server once. Resolves with the server, rejects if it cannot listen.
@@ -59,29 +59,22 @@ export default function createExposer({ config, orm, app } = {}) {
     };
 
     async function listen() {
-        const builtApp = await exposer.build();
+        await exposer.build();
         const { port } = ctx.config;
-        return new Promise((resolve, reject) => {
-            const server = builtApp.listen(port, err => {
-                if (err) return reject(err); // Express 5 passes listen errors to the callback
-                console.log(`Listening at port ${port}`.bgGreen);
-                resolve(server);
-            });
-            server?.once?.('error', reject);
-        });
+        const server = await http.listen(port);
+        console.log(`Listening at port ${port}`.bgGreen);
+        return server;
     }
 
     async function build() {
         const start = Date.now();
         if (ctx.config.autoImport) await autoImport(exposer, ctx.config.autoImport);
 
-        app ??= await createExpressApp();
         useUser(ctx);
-        app.use(tokenVerification(ctx));
-        await customRoutes(app, ctx);
-        await modelsRoutes(app, ctx);
+        await customRoutes(http, ctx);
+        await modelsRoutes(http, ctx);
         await useAcl(ctx);
-        app.use(notFound);
+        await http.setNotFound(notFound);
         mounted = true;
 
         console.log(figlet.textSync('ExposerJS', {
@@ -90,7 +83,7 @@ export default function createExposer({ config, orm, app } = {}) {
             verticalLayout: 'universal  smushing',
         }));
         console.log(`Deployed in ${Date.now() - start}ms ⚡`.bgCyan);
-        return app;
+        return http.getApp();
     }
 
     return exposer;
@@ -101,15 +94,4 @@ function deepFreeze(value) {
     for (const key in value)
         deepFreeze(value[key]);
     return Object.freeze(value);
-}
-
-// TEMP: moves to exposerjs-adapter-express in phase 2.
-async function createExpressApp() {
-    const { default: express, json, urlencoded } = await import('express');
-    const { default: cors } = await import('cors');
-    const app = express();
-    app.use(cors());
-    app.use(json());
-    app.use(urlencoded({ extended: true }));
-    return app;
 }

@@ -17,8 +17,6 @@ Sibling repos live next to this one in `~/Projects/` (adapters under `@exposerjs
 - New code in `src/` must not import `express`, `@prisma/client` or any other
   framework/ORM package. Talk to the ORM through `ctx.orm` (the ORM contract)
   and to HTTP through the adapter contract.
-- `createExposer.js` still loads `express`/`cors` (dynamic import, only when no `app`
-  is given). TEMP until phase 2 of the 1.0.0 plan; not a pattern to copy.
 - A change that needs something new from the ORM or adapter must extend the
   contract (see `orm-contract.md` / `adapter-contract.md`) and be implemented in
   every existing integration, or be explicitly optional.

@@ -1,15 +1,14 @@
 import { describe, it, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import createExposer from '../../core/createExposer.js';
-import { createFakeApp, createFakeOrm, createReq, createRes, silenceConsole } from '../helpers/fakes.js';
+import { createFakeHttp, createFakeOrm, createReq, createRes, silenceConsole } from '../helpers/fakes.js';
 
 const baseConfig = { tokenKey: 'test-key', tokenVerify: false };
 const create = ({ config, ...options } = {}) =>
-    createExposer({ orm: createFakeOrm(), app: createFakeApp(), config: { ...baseConfig, ...config }, ...options });
+    createExposer({ orm: createFakeOrm(), http: createFakeHttp(), config: { ...baseConfig, ...config }, ...options });
 
 describe('core/createExposer', () => {
     const originalCwd = process.cwd();
@@ -27,7 +26,11 @@ describe('core/createExposer', () => {
     afterEach(() => delete global.CONFIG);
 
     it('throws a clear error without orm', () => {
-        assert.throws(() => createExposer({ config: baseConfig }), /orm/);
+        assert.throws(() => createExposer({ http: createFakeHttp(), config: baseConfig }), /orm/);
+    });
+
+    it('throws a clear error without an http adapter', () => {
+        assert.throws(() => createExposer({ orm: createFakeOrm(), config: baseConfig }), /http/);
     });
 
     it('returns the public instance', () => {
@@ -47,99 +50,91 @@ describe('core/createExposer', () => {
         assert.equal(global.CONFIG, exposer.config);
     });
 
-    it('build() mounts model routes, custom routes and middleware on the given app', async () => {
-        const app = createFakeApp();
-        const exposer = create({ app });
+    it('build() mounts model routes, custom routes and not found on the adapter', async () => {
+        const http = createFakeHttp();
+        const exposer = create({ http });
         exposer.use({ model: 'post', http: { path: '/hello', verb: 'GET' }, allow: '$', hello: async () => 'hi' });
-        assert.equal(await exposer.build(), app);
+        assert.equal(await exposer.build(), http.getApp());
 
-        assert.ok(app.find('get', '/api/users/:id'));
-        assert.ok(app.find('get', '/api/posts/hello'));
-        assert.ok(app.find('get', '/api/users/signIn'));
-        assert.equal(app.middlewares.length, 2); // tokenVerification + notFound
+        assert.ok(http.find('get', '/api/users/:id'));
+        assert.ok(http.find('get', '/api/posts/hello'));
+        assert.ok(http.find('get', '/api/users/signIn'));
+        const notFound = createRes();
+        await http.notFound.fn(createReq(), notFound);
+        assert.equal(notFound.statusCode, 404);
+        assert.equal(notFound.body.name, 'NOT_FOUND');
     });
 
     it('build() can be called twice without mounting routes again', async () => {
-        const app = createFakeApp();
-        const exposer = create({ app });
+        const http = createFakeHttp();
+        const exposer = create({ http });
         await exposer.build();
-        const count = app.routes.length;
+        const count = http.routes.length;
         await exposer.build();
-        assert.equal(app.routes.length, count);
+        assert.equal(http.routes.length, count);
     });
 
     it('acl.addModel() and use() work through the routes', async () => {
-        const app = createFakeApp();
-        const exposer = create({ app });
+        const http = createFakeHttp();
+        const exposer = create({ http });
         exposer.acl.addModel('user', [['findMany', '$']]);
         exposer.use({ model: 'post', http: { path: '/hello', verb: 'GET' }, allow: ['$'], hello: async () => 'hi' });
         await exposer.build();
 
         const users = createRes();
-        await app.find('get', '/api/users').fn(createReq(), users);
+        await http.find('get', '/api/users').fn(createReq(), users);
         assert.equal(users.statusCode, 200);
 
         const hello = createRes();
-        await app.find('get', '/api/posts/hello').fn(createReq(), hello);
+        await http.find('get', '/api/posts/hello').fn(createReq(), hello);
         assert.equal(hello.body, 'hi');
 
         const denied = createRes();
-        await app.find('get', '/api/users/count').fn(createReq(), denied);
+        await http.find('get', '/api/users/count').fn(createReq(), denied);
         assert.equal(denied.statusCode, 401);
     });
 
     it('two instances do not share methods, ACLs or config', async () => {
-        const appA = createFakeApp();
-        const appB = createFakeApp();
-        const a = create({ app: appA, config: { prefix: '/a' } });
-        const b = create({ app: appB, config: { prefix: '/b' } });
+        const httpA = createFakeHttp();
+        const httpB = createFakeHttp();
+        const a = create({ http: httpA, config: { prefix: '/a' } });
+        const b = create({ http: httpB, config: { prefix: '/b' } });
         a.acl.addModel('user', [['findMany', '$']]);
         a.use({ model: 'post', http: { path: '/onlyA', verb: 'GET' }, onlyA: async () => 1 });
         await a.build();
         await b.build();
 
-        assert.ok(appA.find('get', '/a/posts/onlyA'));
-        assert.equal(appB.find('get', '/b/posts/onlyA'), undefined);
+        assert.ok(httpA.find('get', '/a/posts/onlyA'));
+        assert.equal(httpB.find('get', '/b/posts/onlyA'), undefined);
 
         const res = createRes();
-        await appB.find('get', '/b/users').fn(createReq(), res);
+        await httpB.find('get', '/b/users').fn(createReq(), res);
         assert.equal(res.statusCode, 401);
     });
 
     it('listen() builds and starts the app on config.port', async () => {
-        const app = createFakeApp();
-        const exposer = create({ app, config: { port: 4321 } });
+        const http = createFakeHttp();
+        const exposer = create({ http, config: { port: 4321 } });
         const server = await exposer.listen();
-        assert.equal(app.listen.mock.calls[0].arguments[0], 4321);
+        assert.equal(http.listen.mock.calls[0].arguments[0], 4321);
         assert.deepEqual(server, { port: 4321 });
-        assert.ok(app.find('get', '/api/users'));
+        assert.ok(http.find('get', '/api/users'));
     });
 
     it('listen() starts the server only once', async () => {
-        const app = createFakeApp();
-        const exposer = create({ app });
+        const http = createFakeHttp();
+        const exposer = create({ http });
         const [a, b] = await Promise.all([exposer.listen(), exposer.listen()]);
         assert.equal(a, b);
-        assert.equal(app.listen.mock.callCount(), 1);
+        assert.equal(http.listen.mock.callCount(), 1);
     });
 
-    it('listen() rejects when the server emits an error (e.g. port in use)', async () => {
-        const app = createFakeApp();
-        app.listen = () => {
-            const server = new EventEmitter();
-            setImmediate(() => server.emit('error', Object.assign(new Error('in use'), { code: 'EADDRINUSE' })));
-            return server;
+    it('listen() rejects when the adapter cannot listen (e.g. port in use)', async () => {
+        const http = createFakeHttp();
+        http.listen = async () => {
+            throw Object.assign(new Error('in use'), { code: 'EADDRINUSE' });
         };
-        await assert.rejects(create({ app }).listen(), { code: 'EADDRINUSE' });
-    });
-
-    it('listen() rejects when listen passes an error to the callback (Express 5)', async () => {
-        const app = createFakeApp();
-        app.listen = (port, cb) => {
-            setImmediate(() => cb(new Error('in use')));
-            return new EventEmitter();
-        };
-        await assert.rejects(create({ app }).listen(), /in use/);
+        await assert.rejects(create({ http }).listen(), { code: 'EADDRINUSE' });
     });
 
     it('config is read-only', () => {
@@ -167,11 +162,11 @@ describe('core/createExposer', () => {
         mkdirSync(join(dir, 'methods'), { recursive: true });
         writeFileSync(join(dir, 'methods/hello.js'),
             'export default exposer => { exposer.use({ model: "post", http: { path: "/hi", verb: "GET" }, hi: async () => 1 }); exposer.acl.addModel("post", [["hi", "$"]]); };');
-        const app = createFakeApp();
-        const exposer = create({ app, config: { autoImport: { paths: join(dir, 'methods') } } });
+        const http = createFakeHttp();
+        const exposer = create({ http, config: { autoImport: { paths: join(dir, 'methods') } } });
         console.warn.mock.resetCalls();
         await exposer.build();
         assert.equal(console.warn.mock.callCount(), 0);
-        assert.ok(app.find('get', '/api/posts/hi'));
+        assert.ok(http.find('get', '/api/posts/hi'));
     });
 });

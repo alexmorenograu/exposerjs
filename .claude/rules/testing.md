@@ -20,15 +20,17 @@ ORM integration or HTTP adapter can be checked automatically against the core.
 ## Layout
 - Unit tests: `src/tests/<same folder as source>/<file>.test.js`
   (e.g. `src/core/models.js` → `src/tests/core/models.test.js`).
-- Shared fakes: `src/tests/helpers/fakes.js` (`createTestContext`, `createFakeApp`,
+- Shared fakes: `src/tests/helpers/fakes.js` (`createTestContext`, `createFakeHttp`,
   `createFakeOrm`, `createReq`, `createRes`, `createAclRow`, `silenceConsole`). Reuse and extend them;
   do not create new ad-hoc fakes in each file.
 - Helper files must NOT end in `.test.js`.
 
 ## Unit tests
 - No database, no network, no real framework. Use the fakes.
-- Test through the handler: take the route from `createFakeApp().find(verb, path)`
-  and call `route.fn(req, res)`. Assert on `res.statusCode` and `res.body`.
+- Test through the handler: take the route from `createFakeHttp().find(verb, path)`
+  and call `route.fn(req, res)` (the fake adapter runs the core handler and writes the
+  reply to the fake res). Assert on `res.statusCode` and `res.body`.
+- `createTestContext` uses `tokenVerify: testTokenVerify`: the user is `createReq({ accessUser })`.
 - Cover for each route type: success, 400 (validation), 401 (ACL/token),
   `UserError`, 500 (unexpected error).
 - No module state: create a fresh `ctx = createTestContext({ config, orm })` in
@@ -40,9 +42,11 @@ ORM integration or HTTP adapter can be checked automatically against the core.
   It runs and shows in the report but does not fail the suite.
 - When you fix the bug, remove the `todo` option so the test protects the fix.
 
-## Contract tests (planned)
-- Each contract will export a suite, e.g. `runOrmContractTests(createOrm)`,
-  so `exposerjs-orm-*` and `exposerjs-adapter-*` packages run the same checks.
+## Contract tests
+- Each contract exports a suite from `src/tests/contracts/` (not `*.test.js`), published
+  through `package.json` `exports`, so integration packages run the same checks.
+- HTTP: `runHttpAdapterContractTests` (`exposerjs/contracts/http`), real server + `fetch`.
+- ORM: planned (`runOrmContractTests`, phase 3).
 
 ## Integration tests (planned)
 - DB-backed tests use `src/tests/docker-compose.yml` (MariaDB on 3305) with

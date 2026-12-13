@@ -1,7 +1,7 @@
 import { describe, it, beforeEach, before } from 'node:test';
 import assert from 'node:assert/strict';
 import modelsRoutes from '../../core/models.js';
-import { createFakeApp, createFakeOrm, createReq, createRes, createTestContext, silenceConsole } from '../helpers/fakes.js';
+import { createFakeHttp, createFakeOrm, createReq, createRes, createTestContext, silenceConsole } from '../helpers/fakes.js';
 
 describe('core/models', () => {
     let app;
@@ -10,14 +10,14 @@ describe('core/models', () => {
     before(silenceConsole);
     beforeEach(() => {
         ctx = createTestContext();
-        app = createFakeApp();
+        app = createFakeHttp();
     });
 
     describe('route generation', () => {
         it('creates one route per method in config.verbs', async () => {
             await modelsRoutes(app, ctx);
             for (const verb in ctx.config.verbs)
-                assert.equal(app[verb].mock.callCount(), Object.keys(ctx.config.verbs[verb]).length, verb);
+                assert.equal(app.routes.filter(r => r.verb == verb).length, Object.keys(ctx.config.verbs[verb]).length, verb);
         });
 
         it('builds paths as <prefix>/<pluralized model><verb path>', async () => {
@@ -115,6 +115,20 @@ describe('core/models', () => {
             await app.find('get', '/api/users').fn(createReq(), res);
 
             assert.equal(res.statusCode, 401);
+            assert.equal(ctx.orm.models.user.findMany.mock.callCount(), 0);
+        });
+
+        it('answers 401 before the ORM when the token is not valid', async () => {
+            ctx = createTestContext({ config: { tokenVerify: () => {
+                throw new Error('bad token');
+            } } });
+            addAcls(['user', 'findMany', '$']);
+            await modelsRoutes(app, ctx);
+            const res = createRes();
+            await app.find('get', '/api/users').fn(createReq({ query: { token: 'bad' } }), res);
+
+            assert.equal(res.statusCode, 401);
+            assert.equal(res.body.name, 'UNAUTHORIZED');
             assert.equal(ctx.orm.models.user.findMany.mock.callCount(), 0);
         });
 

@@ -1,3 +1,4 @@
+// Collects the params of a neutral request. Does not change `req`.
 export default (req, schema, isModel) => {
     const queryParams = req?.query?.params && JSON.parse(req.query.params)
     let urlParams = getParams(req, schema)
@@ -15,8 +16,7 @@ export default (req, schema, isModel) => {
 
     const params = Object.assign(properties,
         queryParams,
-        req.body ?? {},
-        req.data ?? {},
+        req?.body ?? {},
         urlParams
     )
 
@@ -27,11 +27,11 @@ export default (req, schema, isModel) => {
 }
 
 function getParams(req, schema) {
-    let urlParams = req.params;
-    if (urlParams && schema) {
+    const urlParams = { ...req?.params };
+    if (schema) {
         for (let param in urlParams) {
-            const { type } = schema.properties[param]
-            if (type.includes('integer'))
+            const type = schema.properties?.[param]?.type
+            if (type?.includes('integer'))
                 urlParams[param] = Number(urlParams[param])
         }
     }

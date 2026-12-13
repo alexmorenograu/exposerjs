@@ -91,3 +91,76 @@ tokenVerify) reads the config of the last created instance.
 ### Node
 
 Node >= 22.
+
+## Phase 2 — HTTP adapter
+
+### Express is a separate package
+
+```bash
+npm i exposerjs-adapter-express express
+```
+
+```js
+import express from 'exposerjs-adapter-express';
+
+const exposer = createExposer({ http: express(), orm, config });
+```
+
+- `createExposer` needs `http`. The core no longer depends on `express` or `cors`.
+- `express()` creates an app with `cors()` (`express({ cors: false })` to skip it,
+  `express({ cors: options })` to configure it).
+- Your own app: `express({ app })`. ExposerJS mounts a router on it (it parses JSON and
+  urlencoded bodies for its routes) and does not add `cors`.
+- `await exposer.build()` resolves with the native Express app.
+
+### `ctx.req` and `ctx.res` in custom methods
+
+They are no longer Express objects:
+
+- `ctx.req`: read only `{ method, url, params, query, body, headers }` (lowercase header names).
+- `ctx.res`: `status(code)`, `header(name, value)`, `send(body)`, `sent`.
+- `ctx.raw.req` / `ctx.raw.res`: the Express objects. Not portable to other adapters.
+
+Three ways to answer:
+
+```js
+hello: async ctx => ({ ok: true }),                    // 1. return a value (as before)
+
+created: async (ctx, id) => {                          // 2. send it yourself
+    ctx.res.status(201).header('X-Id', id).send({ ok: true });
+},
+
+file: async (ctx, id) => {                             // 3. native Express (not portable)
+    ctx.raw.res.download(`/files/${id}.pdf`);
+},
+```
+
+- `returns` is validated in 1 and 2, not in 3.
+- In 2 the return value is ignored. `send()` twice → 500. A throw after `send()`
+  answers with the error (nothing is written until the method ends).
+- In 3 the method must use `ctx.raw.res` and return `undefined`; then the core sends
+  nothing. If you return a value, the core sends it (unless Express already sent).
+
+Before: `ctx.res.status(201).send(x)` (Express). After: the same code works with the
+neutral `ctx.res`. Other Express methods (`download`, `sendFile`, `redirect`, `cookie`, ...)
+→ `ctx.raw.res`.
+
+### `tokenVerify` as a function
+
+Before: Express middleware `tokenVerify(req, res, next, exposer)`, and the core also
+called `next()` (twice). After:
+
+```js
+tokenVerify: async ({ req, raw, exposer }) => {
+    // return the user (accessUser), or undefined for no user; throw to answer 401
+},
+```
+
+- It is not called for `user.signIn` / `user.signUp`.
+- The token check runs inside ExposerJS routes, not as a global middleware.
+  Unknown paths answer 404 (before, 401 without a valid token).
+- Public signIn/signUp work with any `prefix` (before only `/api`).
+
+### Imports
+
+`package.json` has `exports`: only `exposerjs` and `exposerjs/contracts/http` can be imported.
