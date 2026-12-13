@@ -52,6 +52,11 @@ export default exposer => {
 };
 ```
 
+- Errors in autoImport files are no longer only logged: `build()`/`listen()` fail with
+  the file path. A missing `paths` or folder also fails.
+- `use()` and `acl.*` must be called before `build()`. After it they print a warning:
+  routes are not created and `aclType` `db`/`cache` reloads ignore them.
+
 ### Config
 
 - Order: core defaults < `exposerjs/config.yml` < `createExposer({ config })`.
@@ -68,12 +73,20 @@ export default exposer => {
       count: null
     delete: null
   ```
+- `exposer.config` is read-only (frozen). Pass every option to `createExposer`.
 - Warning at start if `tokenVerify` is on and `tokenKey` is the default `"EXPOSER_TOKEN_KEY"`.
 
 ### ACL types
 
 - `aclType: db`: ACLs revoked in the DB are now removed (before they stayed until restart).
 - `aclType: cache`: `ctx.exposer.acl.getAcls()` now reloads the ACLs from the DB.
+  (It is a method, not an HTTP route: the old docs said "routes to get the acls again".)
+- `aclType: db` with `aclVerify: false` no longer reads the DB on every request.
+
+### Several instances
+
+The core has no globals, but until phase 4 `exposerjs-orm-prisma` auth (signIn, signUp,
+tokenVerify) reads the config of the last created instance.
 
 ### Node
 

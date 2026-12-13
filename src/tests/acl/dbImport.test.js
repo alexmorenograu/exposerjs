@@ -9,7 +9,7 @@ describe('acl/dbImport (aclType: db)', () => {
     let ctx;
     let app;
     let rows;
-    const request = async (role) => {
+    const request = async role => {
         const res = createRes();
         await app.find('get', '/api/users').fn(createReq({ accessUser: role && { role } }), res);
         return res;
@@ -59,5 +59,14 @@ describe('acl/dbImport (aclType: db)', () => {
         rows = [createAclRow('user', 'findMany', 'admin')];
         await request('admin');
         assert.equal(ctx.acl.snapshot().size, 0);
+    });
+
+    it('does not read the DB when aclVerify is false', async () => {
+        ctx = createTestContext({ config: { aclType: 'db', aclVerify: false } });
+        app = createFakeApp();
+        await modelsRoutes(app, ctx);
+        await useAcl(ctx);
+        assert.equal((await request()).statusCode, 200);
+        assert.equal(ctx.orm.getAcls.mock.callCount(), 0);
     });
 });

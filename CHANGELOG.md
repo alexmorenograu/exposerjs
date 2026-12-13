@@ -2,19 +2,26 @@
 
 ```
 v1.0.0 (in progress) New core, not backwards compatible
-    ⚠️: Breaking: `exposer.run({ config, PrismaClient, app })` removed → `createExposer({ config, orm, app })` + `build()` / `listen()`
-    ⚠️: Breaking: exports are only `{ createExposer, UserError }` (no `exposer`, no `acl`)
-    ⚠️: Breaking: `acl.addModel/addAcls` → `exposer.acl.addModel/addAcls` (per instance)
-    ⚠️: Breaking: autoImport files must `export default` a method definition or `exposer => {}`
-    ⚠️: Breaking: config is deep merged; `null` removes a key (e.g. a verb)
-    ⚠️: Breaking: Node >= 22
-    ✅: Feat: no globals, several instances can live in one process
+    ✅: Feat: no globals in the core (exposerjs-orm-prisma auth still reads global.CONFIG until phase 4,
+        so several instances in one process share the last config for signIn/signUp/tokenVerify)
     ✅: Feat: warning when tokenVerify is on and tokenKey is the default
+    ✅: Feat: warning when use()/acl.* are called after build()
     🛠️: Fix: nested config keys dropped by shallow merge
     🛠️: Fix: aclType `db` crashed on model routes (no `exposer` given to getAcls)
     🛠️: Fix: aclType `db` never removed ACLs revoked in the DB
     🛠️: Fix: aclType `cache` registered `acl.getAcls` as a string, now it reloads the ACLs
     🛠️: Fix: `acl.addModel` mutated the given list
+    🛠️: Fix: listen() rejects when the port is in use instead of crashing
+    ↗️: Migrate: from 0.2.X to 1.0.0
+        ⚠️: exposer.run({ config, PrismaClient }) → createExposer({ config, orm: exporter(PrismaClient) }) + await exposer.listen()
+        ⚠️: exposer.run({ app, ... }) (mount only) → createExposer({ app, ... }) + await exposer.build(); listen() always starts the server
+        ⚠️: import { exposer, acl } → import { createExposer, UserError }; exposer.UserError → UserError
+        ⚠️: acl.addModel/addAcls → exposer.acl.addModel/addAcls (per instance)
+        ⚠️: autoImport files importing exposer → export default definition or export default exposer => {}
+        ⚠️: autoImport errors were logged and ignored → build() fails with the file path
+        ⚠️: config shallow merge → deep merge; `null` removes a key (a custom `verbs` no longer replaces the defaults)
+        ⚠️: exposer config could be changed at runtime → exposer.config is frozen
+        ⚠️: Node >= 18 → Node >= 22
 
 v0.2.7 🌐: Web: New site
 v0.2.6 ✅: Feat: Support yml file config

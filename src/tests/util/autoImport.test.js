@@ -41,9 +41,23 @@ describe('util/autoImport', () => {
         assert.deepEqual(exposer.touched, ['setup']);
     });
 
-    it('logs and does nothing without paths', async () => {
-        const exposer = createInstance();
-        await autoImport(exposer, {});
-        assert.equal(exposer.use.mock.callCount(), 0);
+    it('throws without paths', async () => {
+        await assert.rejects(autoImport(createInstance(), {}), /paths/);
+    });
+
+    it('throws with the file path when a file fails', async () => {
+        const broken = join(dir, '..', `${dir.split('/').pop()}-broken`);
+        mkdirSync(broken);
+        writeFileSync(join(broken, 'bad.js'), 'export default () => { throw new Error("boom"); };');
+        try {
+            await assert.rejects(autoImport(createInstance(), { paths: broken }), err =>
+                err.message.includes('bad.js') && err.cause.message == 'boom');
+        } finally {
+            rmSync(broken, { recursive: true, force: true });
+        }
+    });
+
+    it('throws when a path does not exist', async () => {
+        await assert.rejects(autoImport(createInstance(), { paths: join(dir, 'missing') }), { code: 'ENOENT' });
     });
 });

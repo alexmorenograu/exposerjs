@@ -7,7 +7,8 @@ import INTERNAL_ERROR from '../errors/internalError.js';
 export default async (ctx, req, res, { model, method, schema, isModel, fn }) => {
     try {
         const accessUser = req?.accessUser;
-        const acl = ctx.config.aclType == 'db' ? await buildDbAcl(ctx) : ctx.acl;
+        const { aclType, aclVerify } = ctx.config;
+        const acl = aclType == 'db' && aclVerify ? await buildDbAcl(ctx) : ctx.acl;
 
         acl.check(model, method, accessUser?.role);
         const params = parametizer(req, schema, isModel);
