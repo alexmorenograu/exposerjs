@@ -1,33 +1,34 @@
 import { readdir, stat, realpath } from 'node:fs/promises';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-export default async (paths, getFile) => {
-    if (!paths) return console.log('CRITICAL ERROR: add `paths` in autoImport config')
-    if (!getFile) getFile = (n) => n.includes('.js')
-    if (!Array.isArray(paths)) paths = [paths]
+// Imports every matching file under `paths`. The default export can be:
+// - a method definition `{ model, ... }` → exposer.use(definition)
+// - a function `exposer => { ... }` → called with the instance
+export default async (exposer, { paths, getFile } = {}) => {
+    if (!paths) return console.log('CRITICAL ERROR: add `paths` in autoImport config');
+    getFile ??= name => name.includes('.js');
+    if (!Array.isArray(paths)) paths = [paths];
 
     for (const path of paths)
-        await checkAndimport(path, getFile)
-}
+        await checkAndImport(exposer, path, getFile);
+};
 
-async function checkAndimport(path, getFile) {
+async function checkAndImport(exposer, path, getFile) {
     try {
-        const dir = await readdir(path);
-        for (const dirent of dir) {
-            const newPath = path + '/' + dirent
-            const stats = await stat(newPath)
-            if (stats.isDirectory()) {
-                // if is folder, recursive
-                await checkAndimport(newPath, getFile)
-                continue
+        for (const dirent of await readdir(path)) {
+            const newPath = join(path, dirent);
+            if ((await stat(newPath)).isDirectory()) {
+                await checkAndImport(exposer, newPath, getFile);
+                continue;
             }
+            if (!getFile(dirent)) continue;
 
-            if (getFile(dirent)) {
-                // console.log('IMPORTING →', newPath)
-                await import(await realpath(newPath))
-            }
+            const { default: exported } = await import(pathToFileURL(await realpath(newPath)).href);
+            if (typeof exported == 'function') await exported(exposer);
+            else if (exported && typeof exported == 'object') exposer.use(exported);
         }
-    }
-    catch (err) {
+    } catch (err) {
         console.log(err);
     }
 }

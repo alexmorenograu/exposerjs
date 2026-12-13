@@ -20,8 +20,8 @@ ORM integration or HTTP adapter can be checked automatically against the core.
 ## Layout
 - Unit tests: `src/tests/<same folder as source>/<file>.test.js`
   (e.g. `src/core/models.js` → `src/tests/core/models.test.js`).
-- Shared fakes: `src/tests/helpers/fakes.js` (`createFakeApp`, `createFakeOrm`,
-  `createReq`, `createRes`, `loadConfig`, `silenceConsole`). Reuse and extend them;
+- Shared fakes: `src/tests/helpers/fakes.js` (`createTestContext`, `createFakeApp`,
+  `createFakeOrm`, `createReq`, `createRes`, `createAclRow`, `silenceConsole`). Reuse and extend them;
   do not create new ad-hoc fakes in each file.
 - Helper files must NOT end in `.test.js`.
 
@@ -31,9 +31,9 @@ ORM integration or HTTP adapter can be checked automatically against the core.
   and call `route.fn(req, res)`. Assert on `res.statusCode` and `res.body`.
 - Cover for each route type: success, 400 (validation), 401 (ACL/token),
   `UserError`, 500 (unexpected error).
-- Module state (`list`, `aclList`) is shared inside one file: call `dropAcls()`
-  in `beforeEach` and use unique model names. To get a fresh module instance,
-  import with a query string: `await import('../../core/methods.js?fresh')`.
+- No module state: create a fresh `ctx = createTestContext({ config, orm })` in
+  `beforeEach` and pass it to the code under test (`modelsRoutes(app, ctx)`,
+  `customRoutes(app, ctx)`, `ctx.registry.use(...)`, `ctx.acl.addAcls(...)`).
 
 ## Known bugs
 - A known bug that is not fixed yet is written as a test with `{ todo: 'BUG: ...' }`.

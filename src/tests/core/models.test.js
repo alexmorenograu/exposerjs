@@ -1,28 +1,27 @@
 import { describe, it, beforeEach, before } from 'node:test';
 import assert from 'node:assert/strict';
 import modelsRoutes from '../../core/models.js';
-import { addAcls, dropAcls } from '../../acl/aclVerification.js';
-import { createFakeApp, createFakeOrm, createReq, createRes, loadConfig, silenceConsole } from '../helpers/fakes.js';
+import { createFakeApp, createFakeOrm, createReq, createRes, createTestContext, silenceConsole } from '../helpers/fakes.js';
 
 describe('core/models', () => {
     let app;
+    let ctx;
+    const addAcls = acls => ctx.acl.addAcls(acls);
     before(silenceConsole);
     beforeEach(() => {
-        loadConfig();
-        global.ORM = createFakeOrm();
-        dropAcls();
+        ctx = createTestContext();
         app = createFakeApp();
     });
 
     describe('route generation', () => {
         it('creates one route per method in config.verbs', async () => {
-            await modelsRoutes(app);
-            for (const verb in global.CONFIG.verbs)
-                assert.equal(app[verb].mock.callCount(), Object.keys(global.CONFIG.verbs[verb]).length, verb);
+            await modelsRoutes(app, ctx);
+            for (const verb in ctx.config.verbs)
+                assert.equal(app[verb].mock.callCount(), Object.keys(ctx.config.verbs[verb]).length, verb);
         });
 
         it('builds paths as <prefix>/<pluralized model><verb path>', async () => {
-            await modelsRoutes(app);
+            await modelsRoutes(app, ctx);
             const paths = app.routes.map(r => `${r.verb} ${r.path}`);
             assert.ok(paths.includes('get /api/users/:id'));
             assert.ok(paths.includes('get /api/users'));
@@ -32,39 +31,39 @@ describe('core/models', () => {
         });
 
         it('uses config.prefix', async () => {
-            loadConfig({ prefix: '/v2' });
-            await modelsRoutes(app);
+            ctx = createTestContext({ config: { prefix: '/v2' } });
+            await modelsRoutes(app, ctx);
             assert.ok(app.find('get', '/v2/users/:id'));
         });
 
         it('creates routes for every model', async () => {
-            global.ORM = createFakeOrm({
+            ctx = createTestContext({ orm: createFakeOrm({
                 runtimeModels: {
                     user: { fields: [{ name: 'id', type: 'Int', isId: true }] },
                     post: { fields: [{ name: 'id', type: 'Int', isId: true }] },
                 },
-            });
-            await modelsRoutes(app);
+            }) });
+            await modelsRoutes(app, ctx);
             assert.ok(app.find('get', '/api/posts/:id'));
             assert.ok(app.find('get', '/api/users/:id'));
         });
 
         it('uses the primary key name in the path', async () => {
-            global.ORM = createFakeOrm({ runtimeModels: { item: { fields: [{ name: 'code', type: 'String', isId: true }] } } });
-            await modelsRoutes(app);
+            ctx = createTestContext({ orm: createFakeOrm({ runtimeModels: { item: { fields: [{ name: 'code', type: 'String', isId: true }] } } }) });
+            await modelsRoutes(app, ctx);
             assert.ok(app.find('get', '/api/items/:code'));
         });
 
         it('supports composite primary keys', { todo: 'BUG: Prisma marks composite keys in model.primaryKey, not field.isId. Path becomes "/:"' }, async () => {
-            global.ORM = createFakeOrm({
+            ctx = createTestContext({ orm: createFakeOrm({
                 runtimeModels: {
                     roleInherit: {
                         primaryKey: { name: null, fields: ['roleId', 'roleInheritId'] },
                         fields: [{ name: 'roleId', type: 'Int', isId: false }, { name: 'roleInheritId', type: 'Int', isId: false }],
                     },
                 },
-            });
-            await modelsRoutes(app);
+            }) });
+            await modelsRoutes(app, ctx);
             assert.ok(app.find('get', '/api/roleInherits/:roleId/:roleInheritId'));
         });
     });
@@ -72,18 +71,18 @@ describe('core/models', () => {
     describe('route handler', () => {
         it('calls the ORM method and sends its result', async () => {
             addAcls(['user', 'findMany', '$']);
-            await modelsRoutes(app);
+            await modelsRoutes(app, ctx);
             const res = createRes();
             await app.find('get', '/api/users').fn(createReq(), res);
 
             assert.equal(res.statusCode, 200);
             assert.equal(res.body.method, 'findMany');
-            assert.equal(global.ORM.models.user.findMany.mock.callCount(), 1);
+            assert.equal(ctx.orm.models.user.findMany.mock.callCount(), 1);
         });
 
         it('converts integer URL params and puts them in where', async () => {
             addAcls(['user', 'findUnique', '$']);
-            await modelsRoutes(app);
+            await modelsRoutes(app, ctx);
             const res = createRes();
             await app.find('get', '/api/users/:id').fn(createReq({ params: { id: '7' } }), res);
 
@@ -92,7 +91,7 @@ describe('core/models', () => {
 
         it('does not send URL params outside where', { todo: 'BUG: parametizer also copies {id} to the top level, Prisma rejects unknown args' }, async () => {
             addAcls(['user', 'findUnique', '$']);
-            await modelsRoutes(app);
+            await modelsRoutes(app, ctx);
             const res = createRes();
             await app.find('get', '/api/users/:id').fn(createReq({ params: { id: '7' } }), res);
 
@@ -101,7 +100,7 @@ describe('core/models', () => {
 
         it('merges query params (JSON in ?params=) with URL params in where', async () => {
             addAcls(['user', 'findMany', '$']);
-            await modelsRoutes(app);
+            await modelsRoutes(app, ctx);
             const res = createRes();
             const query = { params: JSON.stringify({ where: { name: 'a' }, take: 5 }) };
             await app.find('get', '/api/users').fn(createReq({ query }), res);
@@ -111,20 +110,20 @@ describe('core/models', () => {
         });
 
         it('answers 401 when there is no ACL for the method', async () => {
-            await modelsRoutes(app);
+            await modelsRoutes(app, ctx);
             const res = createRes();
             await app.find('get', '/api/users').fn(createReq(), res);
 
             assert.equal(res.statusCode, 401);
-            assert.equal(global.ORM.models.user.findMany.mock.callCount(), 0);
+            assert.equal(ctx.orm.models.user.findMany.mock.callCount(), 0);
         });
 
         it('answers 500 when the ORM throws an unknown error', async () => {
             addAcls(['user', 'findMany', '$']);
-            global.ORM.models.user.findMany = async () => {
+            ctx.orm.models.user.findMany = async () => {
                 throw new Error('db down');
             };
-            await modelsRoutes(app);
+            await modelsRoutes(app, ctx);
             const res = createRes();
             await app.find('get', '/api/users').fn(createReq(), res);
 

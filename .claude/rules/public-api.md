@@ -1,8 +1,8 @@
 # Public API and compatibility
 
 Public surface (breaking it needs discussion and a migration note):
-- `exposer.run({ config, PrismaClient, app })`, `exposer.use(methodDef)`, `exposer.UserError`
-- `acl.addModel(model, acls)`, `acl.addAcls(acls)`
+- Exports: `createExposer`, `UserError` (since 1.0; 0.2 had `exposer.run/use/UserError`, `acl`)
+- `createExposer({ config, orm, app })` → `{ config, use, acl: { addModel, addAcls }, build, listen }`
 - Custom method definition shape: `{ model, accepts, returns, http: { path, verb }, allow, [name]: fn }`
 - Custom method signature: `fn(ctx, ...paramValues)` with `ctx = { accessUser, exposer, req, res }`
 - `config.yml` keys and the `exposerjs/config.yml` lookup path

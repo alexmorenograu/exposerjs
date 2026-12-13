@@ -17,13 +17,13 @@ Sibling repos live next to this one in `~/Projects/` (adapters under `@exposerjs
 - New code in `src/` must not import `express`, `@prisma/client` or any other
   framework/ORM package. Talk to the ORM through `global.ORM` (the ORM contract)
   and to HTTP through the adapter contract.
-- `index.js` still imports `express`, `cors` and `exposerjs-orm-prisma` directly.
-  This is legacy coupling to remove, not a pattern to copy.
+- `createExposer.js` still loads `express`/`cors` (dynamic import, only when no `app`
+  is given). TEMP until phase 2 of the 1.0.0 plan; not a pattern to copy.
 - A change that needs something new from the ORM or adapter must extend the
   contract (see `orm-contract.md` / `adapter-contract.md`) and be implemented in
   every existing integration, or be explicitly optional.
-- Global state (`global.CONFIG`, `global.ORM`, module-level `list`, `aclList`) exists.
-  Do not add new globals; prefer passing context.
+- No globals: every module receives `ctx` (`createContext` in `src/core/createExposer.js`).
+  Only exception: TEMP `global.CONFIG` shim for `exposerjs-orm-prisma` (removed in phase 4).
 
 ## Direction (decided 2026-12)
 1. Improve the core first. No new ORM/adapter integrations until the core is ready.

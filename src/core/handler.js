@@ -1,23 +1,23 @@
-import { getAcls } from '../acl/dbImport.js';
-import { aclCheck } from '../acl/aclVerification.js';
+import buildDbAcl from '../acl/dbImport.js';
 import parametizer from '../util/parametizer.js';
 
-import INTERNAL_ERROR from "../errors/internalError.js";
+import INTERNAL_ERROR from '../errors/internalError.js';
 
-export default async (req, res, model, method, schema, fn, exposer) => {
+// Shared route handler: ACL check, params, call `fn`, map errors to the response.
+export default async (ctx, req, res, { model, method, schema, isModel, fn }) => {
     try {
         const accessUser = req?.accessUser;
-        if (global.CONFIG.aclType == 'db') await getAcls({ exposer });
+        const acl = ctx.config.aclType == 'db' ? await buildDbAcl(ctx) : ctx.acl;
 
-        aclCheck(model, method, accessUser?.role);
-        const params = parametizer(req, schema, !exposer);
-        const response = await fn(params, accessUser)
+        acl.check(model, method, accessUser?.role);
+        const params = parametizer(req, schema, isModel);
+        const response = await fn(params, accessUser);
 
-        return res.send(response)
+        return res.send(response);
     } catch (e) {
-        console.log(e)
+        console.log(e);
         if (e.statusCode)
             return res.status(e.statusCode).send(e);
         return res.status(500).send(INTERNAL_ERROR);
     }
-}
+};

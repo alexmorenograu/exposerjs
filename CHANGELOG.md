@@ -1,6 +1,21 @@
 # Change Log
 
 ```
+v1.0.0 (in progress) New core, not backwards compatible
+    ⚠️: Breaking: `exposer.run({ config, PrismaClient, app })` removed → `createExposer({ config, orm, app })` + `build()` / `listen()`
+    ⚠️: Breaking: exports are only `{ createExposer, UserError }` (no `exposer`, no `acl`)
+    ⚠️: Breaking: `acl.addModel/addAcls` → `exposer.acl.addModel/addAcls` (per instance)
+    ⚠️: Breaking: autoImport files must `export default` a method definition or `exposer => {}`
+    ⚠️: Breaking: config is deep merged; `null` removes a key (e.g. a verb)
+    ⚠️: Breaking: Node >= 22
+    ✅: Feat: no globals, several instances can live in one process
+    ✅: Feat: warning when tokenVerify is on and tokenKey is the default
+    🛠️: Fix: nested config keys dropped by shallow merge
+    🛠️: Fix: aclType `db` crashed on model routes (no `exposer` given to getAcls)
+    🛠️: Fix: aclType `db` never removed ACLs revoked in the DB
+    🛠️: Fix: aclType `cache` registered `acl.getAcls` as a string, now it reloads the ACLs
+    🛠️: Fix: `acl.addModel` mutated the given list
+
 v0.2.7 🌐: Web: New site
 v0.2.6 ✅: Feat: Support yml file config
 v0.2.5 🛠️: Fix: Parametizer

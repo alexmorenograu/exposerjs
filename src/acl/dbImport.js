@@ -1,17 +1,19 @@
-import { addAcls, setAclList } from './aclVerification.js';
-import { cachedAcls } from './useAcl.js';
+import createAcl from './aclVerification.js';
 
-async function getAcls(ctx) {
-    setAclList(cachedAcls)
-    const { aclModel, roleModel } = global.CONFIG
-    const acls = await global.ORM.getAcls(ctx, global.CONFIG);
-    for (const acl of acls) {
-        addAcls({
-            model: acl[aclModel.model],
-            name: acl[aclModel.name],
-            role: acl[roleModel.tableName][roleModel.name]
-        })
+// New ACL with the code ACLs (ctx.codeAcls) plus the rows from the DB.
+// It never touches ctx.acl, so concurrent requests do not see a half-loaded list.
+export default async function buildDbAcl(ctx) {
+    const { aclModel, roleModel } = ctx.config;
+    const acl = createAcl(ctx.config);
+    acl.restore(ctx.codeAcls);
+
+    const rows = await ctx.orm.getAcls({ exposer: ctx.models }, ctx.config);
+    for (const row of rows) {
+        acl.addAcls({
+            model: row[aclModel.model],
+            name: row[aclModel.name],
+            role: row[roleModel.tableName][roleModel.name],
+        });
     }
+    return acl;
 }
-
-export { getAcls }
